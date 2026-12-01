@@ -1,6 +1,14 @@
 package cafe.zach.greglink.bridge.events.server;
 
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.InputStreamReader;
 import java.lang.reflect.Field;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
 
 import net.minecraft.entity.player.EntityPlayerMP;
 import net.minecraft.stats.Achievement;
@@ -10,6 +18,7 @@ import net.minecraftforge.event.entity.player.AchievementEvent;
 
 import cafe.zach.discord.api.action.context.MinecraftContext;
 import cafe.zach.discord.api.action.registry.ActionRegistry;
+import cpw.mods.fml.common.Loader;
 import cpw.mods.fml.common.eventhandler.EventPriority;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 
@@ -17,6 +26,7 @@ public class AchievementHandler {
 
     private static Field statsField;
     private static volatile boolean statsFieldResolved = false;
+    private static volatile Map<String, String> fallbackLang;
 
     private static StatisticsFile getStatsFile(EntityPlayerMP player) {
         try {
@@ -64,8 +74,7 @@ public class AchievementHandler {
         String username = player.getCommandSenderName();
         String uuid = player.getUniqueID()
             .toString();
-        String achievementName = achievement.func_150951_e()
-            .getUnformattedText();
+        String achievementName = resolveAchievementName(achievement);
         String worldName = player.worldObj.getWorldInfo()
             .getWorldName();
         String dimensionId = String.valueOf(player.worldObj.provider.dimensionId);
@@ -73,5 +82,56 @@ public class AchievementHandler {
         ActionRegistry.fireMinecraft(
             ActionRegistry.ON_MINECRAFT_ACHIEVEMENT,
             MinecraftContext.forAchievement(username, uuid, achievementName, worldName, dimensionId));
+    }
+
+    private static String resolveAchievementName(Achievement achievement) {
+        String raw = achievement.func_150951_e()
+            .getUnformattedText();
+        if (raw == null || raw.isEmpty()) return raw;
+
+        Map<String, String> extra = getFallbackLang();
+        String translated = extra.get(raw);
+        if (translated != null && !translated.isEmpty()) {
+            return translated;
+        }
+        return raw;
+    }
+
+    private static Map<String, String> getFallbackLang() {
+        Map<String, String> map = fallbackLang;
+        if (map != null) return map;
+
+        synchronized (AchievementHandler.class) {
+            if (fallbackLang != null) return fallbackLang;
+            Map<String, String> loaded = new HashMap<String, String>();
+            try {
+                File langFile = new File(
+                    Loader.instance()
+                        .getConfigDir(),
+                    "amazingtrophies" + File.separatorChar + "lang" + File.separatorChar + "en_US.lang");
+                if (langFile.isFile()) {
+                    try (BufferedReader reader = new BufferedReader(
+                        new InputStreamReader(Files.newInputStream(langFile.toPath()), StandardCharsets.UTF_8))) {
+                        String line;
+                        while ((line = reader.readLine()) != null) {
+                            String trimmed = line.trim();
+                            if (trimmed.isEmpty() || trimmed.startsWith("#")) continue;
+                            int eq = trimmed.indexOf('=');
+                            if (eq > 0 && eq + 1 < trimmed.length()) {
+                                String key = trimmed.substring(0, eq)
+                                    .trim();
+                                String value = trimmed.substring(eq + 1)
+                                    .trim();
+                                if (!key.isEmpty() && !value.isEmpty()) {
+                                    loaded.put(key, value);
+                                }
+                            }
+                        }
+                    }
+                }
+            } catch (Throwable ignored) {}
+            fallbackLang = loaded.isEmpty() ? Collections.<String, String>emptyMap() : loaded;
+            return fallbackLang;
+        }
     }
 }
