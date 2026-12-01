@@ -143,6 +143,16 @@ public final class AccountLinkManager {
         return LINKS.containsKey(minecraftUuid);
     }
 
+    public static synchronized UUID findMinecraftUuidByDiscordId(String discordId) {
+        if (discordId == null || discordId.isEmpty()) return null;
+        for (LinkedAccount link : LINKS.values()) {
+            if (discordId.equals(link.discordId)) {
+                return link.minecraftUuid;
+            }
+        }
+        return null;
+    }
+
     public static synchronized void refreshMinecraftName(String minecraftUuid, String minecraftName) {
         if (minecraftUuid == null || minecraftName == null || minecraftName.isEmpty()) return;
         try {

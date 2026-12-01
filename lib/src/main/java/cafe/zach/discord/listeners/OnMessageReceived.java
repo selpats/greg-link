@@ -1,5 +1,7 @@
 package cafe.zach.discord.listeners;
 
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 
 import net.dv8tion.jda.api.entities.Message;
@@ -90,12 +92,16 @@ public class OnMessageReceived extends ListenerAdapter {
             }
         }
 
-        String replyTo = resolveReplyTarget(message.getReferencedMessage(), selfUser);
+        Message referenced = message.getReferencedMessage();
+        String replyTo = resolveReplyTarget(referenced, selfUser);
+        String replyToUserId = resolveReplyAuthorId(referenced, selfUser);
+        List<String> mentionedUserIds = extractMentionedUserIds(message);
 
         DiscordContext context = DiscordContext.forMessage(
             event.getAuthor()
                 .getName(),
             replyTo,
+            replyToUserId,
             content,
             event.getChannel()
                 .getId(),
@@ -104,10 +110,31 @@ public class OnMessageReceived extends ListenerAdapter {
             event.getAuthor()
                 .getId(),
             message.getId(),
+            mentionedUserIds,
             event.getAuthor()
                 .isBot());
 
         ActionRegistry.fireDiscord(ActionRegistry.ON_DISCORD_MESSAGE, context);
+    }
+
+    private static String resolveReplyAuthorId(Message referenced, User selfUser) {
+        if (referenced == null) return null;
+        User refAuthor = referenced.getAuthor();
+        if (refAuthor == null || refAuthor.equals(selfUser)) return null;
+        return refAuthor.getId();
+    }
+
+    private static List<String> extractMentionedUserIds(Message message) {
+        List<User> users = message.getMentions()
+            .getUsers();
+        if (users == null || users.isEmpty()) return Collections.emptyList();
+        List<String> ids = new ArrayList<>(users.size());
+        for (User user : users) {
+            if (user != null) {
+                ids.add(user.getId());
+            }
+        }
+        return ids;
     }
 
     private static String resolveReplyTarget(Message referenced, User selfUser) {

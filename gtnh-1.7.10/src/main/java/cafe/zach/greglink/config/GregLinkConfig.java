@@ -18,6 +18,7 @@ public class GregLinkConfig extends ConfigHandler {
 
     public boolean enableMentions = true;
     public MentionPriority mentionPriority = MentionPriority.DISCORD;
+    public String mentionSound = "note.pling";
 
     public static GregLinkConfig get() {
         return (GregLinkConfig) ConfigHandler.getInstance();
@@ -43,6 +44,17 @@ public class GregLinkConfig extends ConfigHandler {
             }
         }
 
+        if (json.has("mentionSound")) {
+            try {
+                mentionSound = json.get("mentionSound")
+                    .getAsString()
+                    .trim();
+            } catch (RuntimeException e) {
+                GregLink.LOG.warn("Invalid GregLink mentionSound; using note.pling.", e);
+                mentionSound = "note.pling";
+            }
+        }
+
         if (!json.has("mentionPriority")) return;
 
         try {
@@ -60,6 +72,7 @@ public class GregLinkConfig extends ConfigHandler {
     protected void onSave(JsonObject json) {
         json.addProperty("enableMentions", enableMentions);
         json.addProperty("mentionPriority", mentionPriority.name());
+        json.addProperty("mentionSound", mentionSound != null ? mentionSound : "");
     }
 
     @Override
