@@ -103,9 +103,18 @@ public final class BetterQuestingQuestHandler {
                 continue;
             }
 
+            List<String> requiredTasks = BetterQuestingHelper.getRequiredTaskDescriptions(questId, playerId);
+            StringBuilder notificationName = new StringBuilder(questName);
+            if (!requiredTasks.isEmpty()) {
+                for (String task : requiredTasks) {
+                    notificationName.append("\n• ")
+                        .append(task);
+                }
+            }
+
             ActionRegistry.fireMinecraft(
                 ActionRegistry.ON_MINECRAFT_QUEST,
-                MinecraftContext.forQuest(username, uuidStr, questName, dimensionId));
+                MinecraftContext.forQuest(username, uuidStr, notificationName.toString(), dimensionId));
         }
     }
 
