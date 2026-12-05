@@ -27,6 +27,24 @@ public class AchievementHandler {
     private static Field statsField;
     private static volatile boolean statsFieldResolved = false;
     private static volatile Map<String, String> fallbackLang;
+    private static volatile Achievement galaxySpaceStationAchievement;
+    private static volatile boolean galaxySpaceStationAchievementResolved;
+
+    private static boolean isRepeatedGalaxySpaceStationAchievement(Achievement achievement) {
+        if (!galaxySpaceStationAchievementResolved) {
+            synchronized (AchievementHandler.class) {
+                if (!galaxySpaceStationAchievementResolved) {
+                    try {
+                        Class<?> achievementListClass = Class.forName("galaxyspace.core.achievement.AchievementList");
+                        Field achievementField = achievementListClass.getField("SpaceStation");
+                        galaxySpaceStationAchievement = (Achievement) achievementField.get(null);
+                    } catch (Throwable ignored) {}
+                    galaxySpaceStationAchievementResolved = true;
+                }
+            }
+        }
+        return galaxySpaceStationAchievement != null && achievement == galaxySpaceStationAchievement;
+    }
 
     private static StatisticsFile getStatsFile(EntityPlayerMP player) {
         try {
@@ -61,6 +79,7 @@ public class AchievementHandler {
 
         Achievement achievement = event.achievement;
         if (achievement == null) return;
+        if (isRepeatedGalaxySpaceStationAchievement(achievement)) return;
 
         StatisticsFile stats = getStatsFile(player);
         if (stats == null) return;
